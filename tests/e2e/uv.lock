@@ -53,7 +53,7 @@ wheels = [
 ]
 
 [[package]]
-name = "celery-stalk-e2e"
+name = "celeroxide-e2e"
 version = "0"
 source = { virtual = "." }
 dependencies = [

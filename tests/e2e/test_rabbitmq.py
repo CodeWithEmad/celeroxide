@@ -5,8 +5,8 @@ import time
 from conftest import docker, eventually, make_certificates
 
 
-def test_scrape_is_fast_and_notices_new_workers(rabbitmq, stalk, worker):
-    exporter = stalk(rabbitmq)
+def test_scrape_is_fast_and_notices_new_workers(rabbitmq, celeroxide, worker):
+    exporter = celeroxide(rabbitmq)
     first = worker(rabbitmq)
     eventually(lambda: exporter.value("celery_active_worker_count", queue_name="celery") == 1)
     worker(rabbitmq, "w2@box1")  # The same host, so only the node name tells them apart.
@@ -24,10 +24,10 @@ def test_scrape_is_fast_and_notices_new_workers(rabbitmq, stalk, worker):
     assert time.monotonic() - start < 0.5
 
 
-def test_survives_freeze_and_restart(own_rabbitmq, stalk, worker, client):
+def test_survives_freeze_and_restart(own_rabbitmq, celeroxide, worker, client):
     name, port = own_rabbitmq()
     url = f"amqp://127.0.0.1:{port}"
-    exporter = stalk(url, "--retry-interval", "1", "-Q", "celery")
+    exporter = celeroxide(url, "--retry-interval", "1", "-Q", "celery")
     assert exporter.get()[0] == 200
     docker("pause", name)
     assert exporter.get("/health")[0] == 500
@@ -41,17 +41,17 @@ def test_survives_freeze_and_restart(own_rabbitmq, stalk, worker, client):
     eventually(lambda: exporter.value("celery_task_succeeded_total", name="add") == 1, 60)
 
 
-def test_exits_when_the_broker_is_gone_and_retry_is_off(own_rabbitmq, stalk):
+def test_exits_when_the_broker_is_gone_and_retry_is_off(own_rabbitmq, celeroxide):
     name, port = own_rabbitmq()
-    exporter = stalk(f"amqp://127.0.0.1:{port}")
+    exporter = celeroxide(f"amqp://127.0.0.1:{port}")
     docker("kill", name)
     assert exporter.process.wait(10) == 1
 
 
-def test_password_stays_out_of_the_log(rabbitmq, stalk):
-    exporter = stalk(rabbitmq)
+def test_password_stays_out_of_the_log(rabbitmq, celeroxide):
+    exporter = celeroxide(rabbitmq)
     assert exporter.get("/health")[0] == 200
-    refused = stalk(rabbitmq.replace("p%40ss", "wr0ng"), "--log-level", "DEBUG", wait=False)
+    refused = celeroxide(rabbitmq.replace("p%40ss", "wr0ng"), "--log-level", "DEBUG", wait=False)
     assert refused.process.wait(15) == 1
     output = refused.process.log.read_text() + exporter.process.log.read_text()
     output += exporter.get("/health")[1]
@@ -60,7 +60,7 @@ def test_password_stays_out_of_the_log(rabbitmq, stalk):
         assert secret not in output
 
 
-def test_tls_with_client_certificate(own_rabbitmq, stalk, worker, client, tmp_path):
+def test_tls_with_client_certificate(own_rabbitmq, celeroxide, worker, client, tmp_path):
     certs = make_certificates(tmp_path / "certs")
     (certs / "rabbitmq.conf").write_text(
         "listeners.tcp = none\nlisteners.ssl.default = 5672\n"
@@ -79,9 +79,9 @@ def test_tls_with_client_certificate(own_rabbitmq, stalk, worker, client, tmp_pa
         "keyfile": str(certs / "r.key"),
     }
     flags = [f for k, v in options.items() for f in ("--broker-ssl-option", f"{k}={v}")]
-    exporter = stalk(url, *flags)
+    exporter = celeroxide(url, *flags)
     worker(url, ssl=options)
     client(url, "app.add.delay(1, 1)", ssl=options)
     eventually(lambda: exporter.value("celery_task_succeeded_total", name="add") == 1)
 
-    assert stalk(url, *flags[2:], wait=False).process.wait(15) == 1  # Unknown CA.
+    assert celeroxide(url, *flags[2:], wait=False).process.wait(15) == 1  # Unknown CA.

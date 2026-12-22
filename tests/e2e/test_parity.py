@@ -63,34 +63,44 @@ def difference(ours, theirs):
     ],
     ids=["5.7-prefork", "5.7-threads", "5.5-prefork", "5.3-solo", "every-flag"],
 )
-def test_same_metrics_on_redis(broker, stalk, original, worker, client, celery, pool, flags):
+def test_same_metrics_on_redis(broker, celeroxide, original, worker, client, celery, pool, flags):
     _, port = broker()
-    compare(f"redis://127.0.0.1:{port}/1", stalk, original, worker, client, celery, pool, flags)
+    compare(
+        f"redis://127.0.0.1:{port}/1", celeroxide, original, worker, client, celery, pool, flags
+    )
 
 
 @pytest.mark.parametrize("celery", ["celery==5.7.0", "celery==5.3.6,kombu==5.3.7"])
-def test_same_metrics_on_rabbitmq(rabbitmq, stalk, original, worker, client, celery):
+def test_same_metrics_on_rabbitmq(rabbitmq, celeroxide, original, worker, client, celery):
     if "5.3" in celery and RABBITMQ_IMAGE.startswith("rabbitmq:4"):
         pytest.skip("RabbitMQ 4 refuses the queues that Celery 5.3 declares")
     # One queue that doesn't exist, which RabbitMQ answers with an error.
     a = compare(
-        rabbitmq, stalk, original, worker, client, celery, "prefork", ["-Q", "nope"], ordered=False
+        rabbitmq,
+        celeroxide,
+        original,
+        worker,
+        client,
+        celery,
+        "prefork",
+        ["-Q", "nope"],
+        ordered=False,
     )
     assert a["celery_active_consumer_count", (("queue_name", "celery"),)] == 2
     assert a["celery_active_consumer_count", (("queue_name", "nope"),)] == 0
 
 
-def test_same_metrics_on_sentinel(sentinel, stalk, original, worker, client):
+def test_same_metrics_on_sentinel(sentinel, celeroxide, original, worker, client):
     url = sentinel[0].split(";")[-1]
     options = {"master_name": "jobs"}
     flags = ["--broker-transport-option", "master_name=jobs"]
-    compare(url, stalk, original, worker, client, "celery[redis]", "prefork", flags, options)
+    compare(url, celeroxide, original, worker, client, "celery[redis]", "prefork", flags, options)
 
 
-def test_same_metrics_in_any_order(broker, stalk, original):
+def test_same_metrics_in_any_order(broker, celeroxide, original):
     _, port = broker()
     url = f"redis://127.0.0.1:{port}/0"
-    ours, theirs = stalk(url), original(url)
+    ours, theirs = celeroxide(url), original(url)
     # The original says it is healthy before it listens.
     connection = redis.Redis(port=port)
     eventually(lambda: len(connection.client_list(_type="pubsub")) == 2)
@@ -134,9 +144,11 @@ def test_same_metrics_in_any_order(broker, stalk, original):
     assert len(ours.samples()) > 3000
 
 
-def compare(url, stalk, original, worker, client, celery, pool, flags, options=None, ordered=True):
+def compare(
+    url, celeroxide, original, worker, client, celery, pool, flags, options=None, ordered=True
+):
     theirs = original(url, *flags)
-    ours = stalk(url, *flags)
+    ours = celeroxide(url, *flags)
     worker(url, "w1@box1", "-P", pool, celery=celery, options=options)
     worker(url, "w2@box2", "-P", pool, "-Q", "celery", celery=celery, options=options)
     client(url, celery=celery, options=options)

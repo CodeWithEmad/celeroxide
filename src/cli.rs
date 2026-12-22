@@ -189,7 +189,7 @@ mod tests {
     fn help_and_defaults_are_consistent() {
         use clap::CommandFactory;
         Cli::command().debug_assert();
-        let cli = Cli::parse_from(["celery-stalk", "--broker-url", "redis://h"]);
+        let cli = Cli::parse_from(["celeroxide", "--broker-url", "redis://h"]);
         assert_eq!(cli.buckets.0.len(), 14);
         assert_eq!(cli.queue_wait_buckets.0.last(), Some(&1800.0));
     }

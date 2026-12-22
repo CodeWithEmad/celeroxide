@@ -14,7 +14,7 @@ import redis
 from prometheus_client.parser import text_string_to_metric_families
 
 HERE = Path(__file__).parent
-BINARY = os.environ.get("CELERY_STALK", HERE.parents[1] / "target/release/celery-stalk")
+BINARY = os.environ.get("CELEROXIDE", HERE.parents[1] / "target/release/celeroxide")
 REDIS_IMAGE = os.environ.get("REDIS_IMAGE", "redis:7-alpine")
 RABBITMQ_IMAGE = os.environ.get("RABBITMQ_IMAGE", "rabbitmq:4-alpine")
 ORIGINAL = "prometheus-exporter-celery @ git+https://github.com/danihodovic/celery-exporter@8c89419"
@@ -157,7 +157,7 @@ def broker(_containers):
     """Start a throwaway Redis. Returns a function so tests can pass server arguments."""
 
     def start(*args, mount=None):
-        name, port = f"celery-stalk-e2e-{uuid.uuid4().hex[:8]}", free_port()
+        name, port = f"celeroxide-e2e-{uuid.uuid4().hex[:8]}", free_port()
         volume = ["-v", f"{mount}:/certs:ro"] if mount else []
         _containers.append(name)
         docker(
@@ -173,7 +173,7 @@ def broker(_containers):
 
 def start_rabbitmq(containers, *options):
     """Returns (container, port). Takes some seconds to boot, so share it if possible."""
-    name, port = f"celery-stalk-e2e-{uuid.uuid4().hex[:8]}", free_port()
+    name, port = f"celeroxide-e2e-{uuid.uuid4().hex[:8]}", free_port()
     containers.append(name)
     docker("run", "-d", "--name", name, "-p", f"127.0.0.1:{port}:5672", *options, RABBITMQ_IMAGE)
     # Not `rabbitmqctl await_startup`: run too early, it breaks the boot by creating the
@@ -210,7 +210,7 @@ def sentinel(_containers):
     master, replica, watcher = ports
 
     def run(port, command):
-        name = f"celery-stalk-e2e-{uuid.uuid4().hex[:8]}"
+        name = f"celeroxide-e2e-{uuid.uuid4().hex[:8]}"
         _containers.append(name)
         # Sentinel hands out addresses, so they have to be valid outside of Docker too.
         docker("run", "-d", "--name", name, "--network", "host", REDIS_IMAGE, "sh", "-c", command)
@@ -232,7 +232,7 @@ def sentinel(_containers):
 
 
 @pytest.fixture
-def stalk(spawn):
+def celeroxide(spawn):
     def start(url, *args, wait=True, **env):
         port = free_port()
         command = [BINARY, "--broker-url", url, "--host", "127.0.0.1", "--port", port, *args]

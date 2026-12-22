@@ -95,8 +95,8 @@ impl App {
             "/" => (
                 200,
                 HTML,
-                "<!doctype html><html lang=\"en\"><title>celery-stalk</title>\
-                 <h1>celery-stalk</h1><p><a href=\"/metrics\">Metrics</a></p></html>"
+                "<!doctype html><html lang=\"en\"><title>celeroxide</title>\
+                 <h1>celeroxide</h1><p><a href=\"/metrics\">Metrics</a></p></html>"
                     .into(),
             ),
             _ => (404, TEXT, "Not found".into()),

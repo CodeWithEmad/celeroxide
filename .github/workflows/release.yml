@@ -38,9 +38,9 @@ jobs:
       - name: Check that the wheel runs, and take the plain binary out of it
         run: |
           uv tool install dist/*.whl
-          celery-stalk --version
-          mkdir binary && cp "$(uv tool dir --bin)/celery-stalk" binary/ && cp LICENSE README.md binary/
-          tar -czf "dist/celery-stalk-${{ matrix.target }}.tar.gz" -C binary .
+          celeroxide --version
+          mkdir binary && cp "$(uv tool dir --bin)/celeroxide" binary/ && cp LICENSE README.md binary/
+          tar -czf "dist/celeroxide-${{ matrix.target }}.tar.gz" -C binary .
       - uses: actions/upload-artifact@v4
         with:
           name: dist-${{ matrix.target }}
@@ -57,12 +57,12 @@ jobs:
       contents: read
       packages: write
     env:
-      IMAGE: ghcr.io/codewithemad/celery-stalk
+      IMAGE: ghcr.io/codewithemad/celeroxide
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t "$IMAGE:${GITHUB_REF_NAME#v}-${{ matrix.arch }}" .
         if: github.ref_type == 'tag'
-      - run: docker build -t celery-stalk . && docker run --rm celery-stalk --version
+      - run: docker build -t celeroxide . && docker run --rm celeroxide --version
       - if: github.ref_type == 'tag'
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
@@ -84,7 +84,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: pypi
-      url: https://pypi.org/project/celery-stalk/
+      url: https://pypi.org/project/celeroxide/
     permissions:
       id-token: write
     steps:
@@ -104,7 +104,7 @@ jobs:
       contents: write
       packages: write
     env:
-      IMAGE: ghcr.io/codewithemad/celery-stalk
+      IMAGE: ghcr.io/codewithemad/celeroxide
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
