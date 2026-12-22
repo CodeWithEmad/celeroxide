@@ -5,7 +5,7 @@ written in Rust. A drop-in replacement for
 [celery-exporter](https://github.com/danihodovic/celery-exporter), for Redis, Redis Sentinel
 and RabbitMQ.
 
-![Time to process 400,000 events: celery-stalk 0.89s, celery-exporter 32.51s](bench/results.svg)
+![Time to process 400,000 events: celery-stalk 0.89s, celery-exporter 32.51s](https://raw.githubusercontent.com/CodeWithEmad/celery-stalk/main/bench/results.svg)
 
 <p align="center"><i>Processing 400,000 events recorded from real Celery workers.</i></p>
 
@@ -21,16 +21,15 @@ and RabbitMQ.
 
 ## Use it
 
-Not on PyPI, crates.io or a container registry yet, so build it from a checkout:
-
 ```shell
-cargo build --release
-./target/release/celery-stalk --broker-url redis://localhost:6379/0
+uvx celery-stalk --broker-url redis://localhost:6379/0
 
 # or
-docker build -t celery-stalk .
-docker run -p 9808:9808 celery-stalk --broker-url redis://my-redis:6379/0
+docker run -p 9808:9808 ghcr.io/codewithemad/celery-stalk --broker-url redis://my-redis:6379/0
 ```
+
+`pip install celery-stalk` works too. The [releases](https://github.com/CodeWithEmad/celery-stalk/releases)
+have plain binaries for Linux and macOS. To build it yourself, run `cargo build --release`.
 
 Metrics are on `:9808/metrics`, health on `:9808/health`.
 
@@ -59,7 +58,7 @@ Swap the image and keep the rest. On Kubernetes, the original's Helm chart works
 
 ```yaml
 image:
-  repository: my-registry/celery-stalk
+  repository: ghcr.io/codewithemad/celery-stalk
   tag: 0.1.0
 env:
   - name: CE_BROKER_URL
@@ -111,18 +110,20 @@ disappears, take a second. The benchmark above is on Redis.
 
 ## Tested against the original
 
-The [parity test](tests/e2e/test_parity.py) runs both exporters on the same broker with
+The [parity test](https://github.com/CodeWithEmad/celery-stalk/blob/main/tests/e2e/test_parity.py) runs both exporters on the same broker with
 real Celery workers, sends tasks that succeed, fail, retry, get rejected, get revoked and wait
 for a countdown, then compares **every sample of every metric**. It covers Redis,
 Sentinel and RabbitMQ, Celery 5.3, 5.5 and 5.7, the prefork, threads and solo pools, and the
-flags that change the output.
+flags that change the output. On RabbitMQ it leaves out wait times and which host ran a task, as
+the two exporters can receive events in a different order there. A separate test covers those by
+sending both the same events, shuffled.
 
-The other end-to-end tests, for [Redis](tests/e2e/test_behaviour.py) and
-[RabbitMQ](tests/e2e/test_rabbitmq.py), kill workers, freeze and restart the broker, fail over
+The other end-to-end tests, for [Redis](https://github.com/CodeWithEmad/celery-stalk/blob/main/tests/e2e/test_behaviour.py) and
+[RabbitMQ](https://github.com/CodeWithEmad/celery-stalk/blob/main/tests/e2e/test_rabbitmq.py), kill workers, freeze and restart the broker, fail over
 to another Redis master, use TLS with client certificates, and send garbage. CI runs all of it
 on Redis 6, 7 and 8 and RabbitMQ 3 and 4.
 
-[CONTRIBUTING.md](CONTRIBUTING.md) shows how to run them.
+[CONTRIBUTING.md](https://github.com/CodeWithEmad/celery-stalk/blob/main/CONTRIBUTING.md) shows how to run them.
 
 ## Differences from celery-exporter
 
