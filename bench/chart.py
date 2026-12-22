@@ -12,7 +12,7 @@ longest = max(seconds.values())
 rows = []
 for i, (name, value) in enumerate(sorted(seconds.items(), key=lambda kv: kv[1])):
     y, width = 24 + i * 40, max(3, 440 * value / longest)
-    kind = "ours" if name == "celery-stalk" else "theirs"
+    kind = "ours" if name == "celeroxide" else "theirs"
     rows.append(
         f'<text class="name {kind}" x="150" y="{y + 15}" text-anchor="end">{name}</text>'
         f'<rect class="{kind}" x="162" y="{y}" width="{width:.1f}" height="22" rx="2"/>'

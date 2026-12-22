@@ -1,11 +1,11 @@
 [package]
-name = "celery-stalk"
+name = "celeroxide"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.89"
 description = "A fast, drop-in Prometheus exporter for Celery"
 license = "MIT"
-repository = "https://github.com/CodeWithEmad/celery-stalk"
+repository = "https://github.com/CodeWithEmad/celeroxide"
 readme = "README.md"
 keywords = ["celery", "prometheus", "exporter", "metrics", "rabbitmq"]
 categories = ["command-line-utilities"]

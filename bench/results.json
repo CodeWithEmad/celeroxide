@@ -1,5 +1,5 @@
 {
-  "celery-stalk": {
+  "celeroxide": {
     "startup_ms": 3.54,
     "idle_mb": 5.04,
     "loaded_mb": 30.43,

@@ -1,10 +1,10 @@
-# Packages the binary as a wheel, so that `uvx celery-stalk` works.
+# Packages the binary as a wheel, so that `uvx celeroxide` works.
 [build-system]
 requires = ["maturin>=1.9,<2"]
 build-backend = "maturin"
 
 [project]
-name = "celery-stalk"
+name = "celeroxide"
 description = "A fast, drop-in Prometheus exporter for Celery"
 readme = "README.md"
 license = "MIT"

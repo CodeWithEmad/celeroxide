@@ -23,12 +23,12 @@ def heartbeat(port, host="box", channel="/0.celeryev/worker.heartbeat", **messag
     return redis.Redis(port=port).publish(channel, json.dumps(message))
 
 
-def test_scrape_is_fast_and_leaves_nothing_behind(broker, stalk, worker):
+def test_scrape_is_fast_and_leaves_nothing_behind(broker, celeroxide, worker):
     _, port = broker()
     url = f"redis://127.0.0.1:{port}/0"
     worker(url)
     worker(url, "w2@box2")
-    exporter = stalk(url)
+    exporter = celeroxide(url)
     eventually(lambda: exporter.value("celery_active_worker_count", queue_name="celery") == 2)
 
     start = time.monotonic()
@@ -38,13 +38,13 @@ def test_scrape_is_fast_and_leaves_nothing_behind(broker, stalk, worker):
     assert (time.monotonic() - start) / 10 < 0.5
 
     keys = [k.decode() for k in redis.Redis(port=port).scan_iter("*")]
-    assert not [k for k in keys if "reply" in k or "stalk" in k], keys
+    assert not [k for k in keys if "reply" in k or "celeroxide" in k], keys
 
 
-def test_stuck_worker_does_not_block_the_scrape(broker, stalk, worker, client):
+def test_stuck_worker_does_not_block_the_scrape(broker, celeroxide, worker, client):
     _, port = broker()
     url = f"redis://127.0.0.1:{port}/0"
-    exporter = stalk(url, "-Q", "celery")
+    exporter = celeroxide(url, "-Q", "celery")
     process = worker(url, "w1@box1", "-P", "solo")
     eventually(lambda: exporter.value("celery_active_worker_count", queue_name="celery") == 1)
     client(url, "app.sleep.delay(30); app.add.delay(1, 1)")
@@ -54,10 +54,10 @@ def test_stuck_worker_does_not_block_the_scrape(broker, stalk, worker, client):
     assert time.monotonic() - start < 3
 
 
-def test_killed_worker_goes_down_then_disappears(broker, stalk, worker, client):
+def test_killed_worker_goes_down_then_disappears(broker, celeroxide, worker, client):
     _, port = broker()
     url = f"redis://127.0.0.1:{port}/0"
-    exporter = stalk(url, "--worker-timeout", "4", "--purge-offline-worker-metrics", "9")
+    exporter = celeroxide(url, "--worker-timeout", "4", "--purge-offline-worker-metrics", "9")
     process = worker(url)
     client(url, "app.add.delay(1, 1)")
     eventually(lambda: exporter.value("celery_task_succeeded_total", hostname="box1") == 1)
@@ -73,39 +73,39 @@ def test_killed_worker_goes_down_then_disappears(broker, stalk, worker, client):
     assert exporter.value("celery_queue_length", queue_name="celery") == 1
 
 
-def test_clean_shutdown_is_seen_at_once(broker, stalk, worker):
+def test_clean_shutdown_is_seen_at_once(broker, celeroxide, worker):
     _, port = broker()
     url = f"redis://127.0.0.1:{port}/0"
-    exporter = stalk(url)
+    exporter = celeroxide(url)
     process = worker(url)
     eventually(lambda: exporter.value("celery_worker_up", hostname="box1") == 1)
     os.killpg(process.pid, signal.SIGTERM)
     eventually(lambda: exporter.value("celery_worker_up", hostname="box1") == 0)
 
 
-def test_queue_length_counts_every_priority(broker, stalk, client):
+def test_queue_length_counts_every_priority(broker, celeroxide, client):
     _, port = broker()
     url = f"redis://127.0.0.1:{port}/0"
-    exporter = stalk(url, "-Q", "celery,emails")
+    exporter = celeroxide(url, "-Q", "celery,emails")
     client(url, "[app.add.apply_async((1, 1), priority=p) for p in (0, 3, 6, 9, 9)]")
     assert exporter.value("celery_queue_length", queue_name="celery") == 5
     assert exporter.value("celery_queue_length", queue_name="emails") == 0
 
 
-def test_global_keyprefix(broker, stalk, worker, client):
+def test_global_keyprefix(broker, celeroxide, worker, client):
     _, port = broker()
     url = f"redis://127.0.0.1:{port}/2"
     options = {"global_keyprefix": "shop:"}
-    exporter = stalk(url, "--broker-transport-option", "global_keyprefix=shop:")
+    exporter = celeroxide(url, "--broker-transport-option", "global_keyprefix=shop:")
     worker(url, options=options)
     client(url, "app.add.delay(1, 1)", options=options)
     eventually(lambda: exporter.value("celery_task_succeeded_total", name="add") == 1)
     assert exporter.value("celery_active_process_count", queue_name="celery") == 2
 
 
-def test_survives_a_broker_restart(broker, stalk):
+def test_survives_a_broker_restart(broker, celeroxide):
     name, port = broker()
-    exporter = stalk(f"redis://127.0.0.1:{port}/0", "--retry-interval", "1", "-Q", "celery")
+    exporter = celeroxide(f"redis://127.0.0.1:{port}/0", "--retry-interval", "1", "-Q", "celery")
     assert heartbeat(port) == 1
     eventually(lambda: exporter.value("celery_worker_up", hostname="box") == 1)
 
@@ -122,25 +122,25 @@ def test_survives_a_broker_restart(broker, stalk):
     assert exporter.get("/health")[0] == 200
 
 
-def test_exits_when_the_broker_is_gone_and_retry_is_off(broker, stalk):
+def test_exits_when_the_broker_is_gone_and_retry_is_off(broker, celeroxide):
     name, port = broker()
-    exporter = stalk(f"redis://127.0.0.1:{port}/0")
+    exporter = celeroxide(f"redis://127.0.0.1:{port}/0")
     subprocess.run(["docker", "kill", name], check=True, capture_output=True)
     assert exporter.process.wait(10) == 1
 
 
-def test_still_listening_after_a_quiet_period(broker, stalk):
+def test_still_listening_after_a_quiet_period(broker, celeroxide):
     _, port = broker()
-    exporter = stalk(f"redis://127.0.0.1:{port}/0")
+    exporter = celeroxide(f"redis://127.0.0.1:{port}/0")
     time.sleep(28)  # Longer than the idle ping interval.
     assert heartbeat(port) == 1
     eventually(lambda: exporter.value("celery_worker_up", hostname="box") == 1)
     assert "Lost the broker" not in exporter.log.read_text()
 
 
-def test_survives_being_paused(broker, stalk):
+def test_survives_being_paused(broker, celeroxide):
     _, port = broker()
-    exporter = stalk(f"redis://127.0.0.1:{port}/0")
+    exporter = celeroxide(f"redis://127.0.0.1:{port}/0")
     os.kill(exporter.process.pid, signal.SIGSTOP)
     heartbeat(port)
     os.kill(exporter.process.pid, signal.SIGCONT)
@@ -148,9 +148,9 @@ def test_survives_being_paused(broker, stalk):
     assert "Lost the broker" not in exporter.log.read_text()
 
 
-def test_bad_messages_are_skipped(broker, stalk):
+def test_bad_messages_are_skipped(broker, celeroxide):
     _, port = broker()
-    exporter = stalk(f"redis://127.0.0.1:{port}/0")
+    exporter = celeroxide(f"redis://127.0.0.1:{port}/0")
     redis.Redis(port=port).publish("/0.celeryev/x", b"\xff\x00 not json")
     heartbeat(port, "pickled", **{"content-type": "application/x-python-serialize"})
     heartbeat(port, "bad-base64", properties={"body_encoding": "base64"}, body="!!")
@@ -159,7 +159,7 @@ def test_bad_messages_are_skipped(broker, stalk):
     assert exporter.value("celery_worker_up") == 1
 
 
-def test_tls_password_and_client_certificate(broker, stalk, worker, client, tmp_path):
+def test_tls_password_and_client_certificate(broker, celeroxide, worker, client, tmp_path):
     certs = make_certificates(tmp_path / "certs")
     _, port = broker(
         *("--port", "0", "--tls-port", "6379", "--requirepass", "p@ss"),
@@ -175,7 +175,7 @@ def test_tls_password_and_client_certificate(broker, stalk, worker, client, tmp_
     }
     time.sleep(1)
     flags = [f for k, v in options.items() for f in ("--broker-ssl-option", f"{k}={v}")]
-    exporter = stalk(url, *flags)
+    exporter = celeroxide(url, *flags)
     worker(url, ssl=options)
     client(url, "app.add.delay(1, 1)", ssl=options)
     eventually(lambda: exporter.value("celery_task_succeeded_total", name="add") == 1)
@@ -183,9 +183,9 @@ def test_tls_password_and_client_certificate(broker, stalk, worker, client, tmp_
 
     # An unknown CA must be refused, unless verification is turned off.
     keys = flags[2:]
-    refused = stalk(url, *keys, wait=False)
+    refused = celeroxide(url, *keys, wait=False)
     assert refused.process.wait(10) == 1
-    stalk(url + "?ssl_cert_reqs=CERT_NONE", *keys)
+    celeroxide(url + "?ssl_cert_reqs=CERT_NONE", *keys)
 
 
 def test_configured_by_environment_like_the_helm_chart_does(spawn, broker):
@@ -213,10 +213,10 @@ def test_configured_by_environment_like_the_helm_chart_does(spawn, broker):
     assert process.log.read_text() == ""
 
 
-def test_queue_wait_across_time_zones(broker, stalk, worker, client, monkeypatch):
+def test_queue_wait_across_time_zones(broker, celeroxide, worker, client, monkeypatch):
     _, port = broker()
     url = f"redis://127.0.0.1:{port}/0"
-    exporter = stalk(url)
+    exporter = celeroxide(url)
     monkeypatch.setenv("TZ", "UTC")
     worker(url)
     monkeypatch.setenv("TZ", "Asia/Tokyo")
@@ -225,10 +225,10 @@ def test_queue_wait_across_time_zones(broker, stalk, worker, client, monkeypatch
     assert exporter.value("celery_task_queue_wait_time_sum", name="add") < 5
 
 
-def test_sentinel_failover(sentinel, stalk):
+def test_sentinel_failover(sentinel, celeroxide):
     url, master, (old, new, _) = sentinel
     flags = ["--broker-transport-option", "master_name=jobs", "--retry-interval", "1"]
-    exporter = stalk(url, *flags)
+    exporter = celeroxide(url, *flags)
     assert heartbeat(old, "before") == 1
     eventually(lambda: exporter.value("celery_worker_up", hostname="before") == 1)
     docker("kill", master)

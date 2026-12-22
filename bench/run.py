@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["redis>=5"]
 # ///
-"""Compare celery-stalk with the original celery-exporter. Takes about a minute.
+"""Compare celeroxide with the original celery-exporter. Takes about a minute.
 
     cargo build --release && uv run bench/run.py
 
@@ -45,7 +45,7 @@ def free_port():
 
 
 def start_redis():
-    name, port = f"celery-stalk-bench-{uuid.uuid4().hex[:8]}", free_port()
+    name, port = f"celeroxide-bench-{uuid.uuid4().hex[:8]}", free_port()
     subprocess.run(
         ["docker", "run", "-d", "--rm", "--name", name, "-p", f"127.0.0.1:{port}:6379"]
         + ["redis:7-alpine", "redis-server", "--save", ""]
@@ -240,7 +240,7 @@ def main():
     entry.write_text("from src.cli import cli\ncli(auto_envvar_prefix='CE')\n")
 
     commands = {
-        "celery-stalk": [ROOT / "target/release/celery-stalk"],
+        "celeroxide": [ROOT / "target/release/celeroxide"],
         "celery-exporter": [python, entry],
     }
     recording, scrapes = record_and_scrape(python, commands)

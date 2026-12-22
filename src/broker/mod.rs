@@ -117,7 +117,7 @@ fn masked(url: &Url) -> String {
 
 /// Identifies this process as the receiver of worker replies.
 fn unique_id() -> String {
-    format!("celery-stalk-{:x}-{:x}", std::process::id(), nanos())
+    format!("celeroxide-{:x}-{:x}", std::process::id(), nanos())
 }
 
 fn nanos() -> u128 {

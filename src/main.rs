@@ -56,7 +56,7 @@ fn run(cli: Cli) -> Result<()> {
     let server = Server::http((cli.host.as_str(), cli.port))
         .map_err(|e| format!("can't listen on {}:{}: {e}", cli.host, cli.port))?;
     info!(
-        "celery-stalk {} listening on http://{}",
+        "celeroxide {} listening on http://{}",
         env!("CARGO_PKG_VERSION"),
         server.server_addr()
     );

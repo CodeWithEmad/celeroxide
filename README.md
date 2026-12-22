@@ -1,11 +1,13 @@
-# celery-stalk
+# celeroxide
+
+![celeroxide: fast Prometheus metrics for Celery. A crab runs with a torch and a celery stalk](https://raw.githubusercontent.com/CodeWithEmad/celeroxide/main/.github/banner.jpg)
 
 A fast [Prometheus](https://prometheus.io) exporter for [Celery](https://docs.celeryq.dev),
 written in Rust. A drop-in replacement for
 [celery-exporter](https://github.com/danihodovic/celery-exporter), for Redis, Redis Sentinel
 and RabbitMQ.
 
-![Time to process 400,000 events: celery-stalk 0.89s, celery-exporter 32.51s](https://raw.githubusercontent.com/CodeWithEmad/celery-stalk/main/bench/results.svg)
+![Time to process 400,000 events: celeroxide 0.89s, celery-exporter 32.51s](https://raw.githubusercontent.com/CodeWithEmad/celeroxide/main/bench/results.svg)
 
 <p align="center"><i>Processing 400,000 events recorded from real Celery workers.</i></p>
 
@@ -22,13 +24,13 @@ and RabbitMQ.
 ## Use it
 
 ```shell
-uvx celery-stalk --broker-url redis://localhost:6379/0
+uvx celeroxide --broker-url redis://localhost:6379/0
 
 # or
-docker run -p 9808:9808 ghcr.io/codewithemad/celery-stalk --broker-url redis://my-redis:6379/0
+docker run -p 9808:9808 ghcr.io/codewithemad/celeroxide --broker-url redis://my-redis:6379/0
 ```
 
-`pip install celery-stalk` works too. The [releases](https://github.com/CodeWithEmad/celery-stalk/releases)
+`pip install celeroxide` works too. The [releases](https://github.com/CodeWithEmad/celeroxide/releases)
 have plain binaries for Linux and macOS. To build it yourself, run `cargo build --release`.
 
 Metrics are on `:9808/metrics`, health on `:9808/health`.
@@ -40,7 +42,7 @@ app.conf.worker_send_task_events = True
 app.conf.task_send_sent_event = True  # For task_sent and queue wait time.
 ```
 
-`celery-stalk --help` lists every option.
+`celeroxide --help` lists every option.
 
 | Broker | `--broker-url` |
 |---|---|
@@ -58,7 +60,7 @@ Swap the image and keep the rest. On Kubernetes, the original's Helm chart works
 
 ```yaml
 image:
-  repository: ghcr.io/codewithemad/celery-stalk
+  repository: ghcr.io/codewithemad/celeroxide
   tag: 0.1.0
 env:
   - name: CE_BROKER_URL
@@ -69,7 +71,7 @@ It runs with a read-only root filesystem, as a non-root user and without capabil
 
 ## Benchmarks
 
-| | celery-stalk | celery-exporter | |
+| | celeroxide | celery-exporter | |
 |---|---:|---:|---:|
 | Events per second | 450,566 | 12,304 | 37x |
 | CPU per event | 2.2 µs | 80.8 µs | 37x |
@@ -101,16 +103,16 @@ arguments will cost both exporters more.
 To learn which queues the workers consume, an exporter broadcasts a question and waits for
 answers. The original waits a fixed second, twice, because it can't know how many answers
 to expect. Redis tells the publisher how many workers received the question, so
-celery-stalk stops waiting once they have all answered. If a worker is stuck, it gives up
+celeroxide stops waiting once they have all answered. If a worker is stuck, it gives up
 after a second too.
 
-RabbitMQ doesn't tell. There, celery-stalk waits for every worker that recently sent a
+RabbitMQ doesn't tell. There, celeroxide waits for every worker that recently sent a
 heartbeat or answered the previous scrape. Only the first scrape, and the one after a worker
 disappears, take a second. The benchmark above is on Redis.
 
 ## Tested against the original
 
-The [parity test](https://github.com/CodeWithEmad/celery-stalk/blob/main/tests/e2e/test_parity.py) runs both exporters on the same broker with
+The [parity test](https://github.com/CodeWithEmad/celeroxide/blob/main/tests/e2e/test_parity.py) runs both exporters on the same broker with
 real Celery workers, sends tasks that succeed, fail, retry, get rejected, get revoked and wait
 for a countdown, then compares **every sample of every metric**. It covers Redis,
 Sentinel and RabbitMQ, Celery 5.3, 5.5 and 5.7, the prefork, threads and solo pools, and the
@@ -118,12 +120,12 @@ flags that change the output. On RabbitMQ it leaves out wait times and which hos
 the two exporters can receive events in a different order there. A separate test covers those by
 sending both the same events, shuffled.
 
-The other end-to-end tests, for [Redis](https://github.com/CodeWithEmad/celery-stalk/blob/main/tests/e2e/test_behaviour.py) and
-[RabbitMQ](https://github.com/CodeWithEmad/celery-stalk/blob/main/tests/e2e/test_rabbitmq.py), kill workers, freeze and restart the broker, fail over
+The other end-to-end tests, for [Redis](https://github.com/CodeWithEmad/celeroxide/blob/main/tests/e2e/test_behaviour.py) and
+[RabbitMQ](https://github.com/CodeWithEmad/celeroxide/blob/main/tests/e2e/test_rabbitmq.py), kill workers, freeze and restart the broker, fail over
 to another Redis master, use TLS with client certificates, and send garbage. CI runs all of it
 on Redis 6, 7 and 8 and RabbitMQ 3 and 4.
 
-[CONTRIBUTING.md](https://github.com/CodeWithEmad/celery-stalk/blob/main/CONTRIBUTING.md) shows how to run them.
+[CONTRIBUTING.md](https://github.com/CodeWithEmad/celeroxide/blob/main/CONTRIBUTING.md) shows how to run them.
 
 ## Differences from celery-exporter
 
@@ -142,7 +144,7 @@ on Redis 6, 7 and 8 and RabbitMQ 3 and 4.
 
 ## License
 
-MIT. celery-stalk is written from scratch. It keeps the metric names and options of
+MIT. celeroxide is written from scratch. It keeps the metric names and options of
 [celery-exporter](https://github.com/danihodovic/celery-exporter) by Dani Hodovic and
 contributors, so that you can switch without changing anything else. The two projects are not
 affiliated.

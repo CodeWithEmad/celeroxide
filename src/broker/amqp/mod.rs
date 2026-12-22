@@ -86,8 +86,7 @@ impl Amqp {
     async fn connect(&self) -> Result<Connection> {
         let mut last_error = None;
         for uri in &self.nodes {
-            let options =
-                ConnectionProperties::default().with_connection_name("celery-stalk".into());
+            let options = ConnectionProperties::default().with_connection_name("celeroxide".into());
             let connecting = Connection::connect_uri_with_config(
                 uri.clone(),
                 options,

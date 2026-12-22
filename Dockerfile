@@ -6,7 +6,7 @@ COPY src src
 RUN cargo build --release --locked
 
 FROM scratch
-COPY --from=build /src/target/release/celery-stalk /celery-stalk
+COPY --from=build /src/target/release/celeroxide /celeroxide
 USER 65534:65534
 EXPOSE 9808
-ENTRYPOINT ["/celery-stalk"]
+ENTRYPOINT ["/celeroxide"]
