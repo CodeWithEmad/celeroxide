@@ -30,3 +30,11 @@ cd tests/e2e && uv run pytest -k rabbitmq   # A part of it.
 - **Output stays compatible with celery-exporter.** `tests/e2e/test_parity.py` compares every
   sample. If a difference is on purpose, list it in the README.
 - **Speed claims need `bench/run.py`.** Show the numbers before and after.
+
+## Releasing
+
+1. Set the version in `Cargo.toml`, run `cargo build`, and date the entry in `CHANGELOG.md`.
+2. Merge that, then push a tag: `git tag v0.1.0 && git push origin v0.1.0`.
+3. Approve the `pypi` job in GitHub Actions.
+
+There is no PyPI token. PyPI trusts `release.yml` of this repository in the `pypi` environment.
