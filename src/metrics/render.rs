@@ -13,7 +13,7 @@ impl Metrics {
             &mut out,
             "task_sent_total",
             "counter",
-            "Sent when a task message is published.",
+            "Tasks that a client put in a queue.",
         );
         for (key, sent) in self
             .series
@@ -33,7 +33,7 @@ impl Metrics {
             &mut out,
             "task_failed_total",
             "counter",
-            "Sent if the execution of the task failed.",
+            "Tasks that ended with an error, by exception.",
         );
         for (key, series) in &self.series {
             for (exception, count) in &series.failed {
@@ -47,7 +47,7 @@ impl Metrics {
             &mut out,
             "worker_up",
             "gauge",
-            "Indicates if a worker has recently sent a heartbeat.",
+            "1 while a worker sends heartbeats, 0 once it is offline or silent.",
         );
         for (host, worker) in &self.workers {
             self.sample(&mut out, "worker_up", "hostname", host, worker.up as u64);
@@ -56,7 +56,7 @@ impl Metrics {
             &mut out,
             "worker_tasks_active",
             "gauge",
-            "The number of tasks the worker is currently processing",
+            "Tasks that a worker is running right now.",
         );
         for (host, active) in self
             .workers
@@ -69,38 +69,36 @@ impl Metrics {
         self.histogram(
             &mut out,
             "task_runtime",
-            "Histogram of task runtime measurements.",
+            "Seconds that successful tasks took to run.",
             &self.config.buckets,
             |s| s.runtime.as_ref(),
         );
         self.histogram(
             &mut out,
             "task_queue_wait_time",
-            "Histogram of the time tasks spend waiting in the queue before being executed, excluding deliberate ETA/countdown delay.",
+            "Seconds between sending a task and starting it, not counting a requested ETA or countdown.",
             &self.config.queue_wait_buckets,
             |s| s.queue_wait.as_ref(),
         );
 
         type Get = fn(&Queue) -> Option<u64>;
         let gauges: [(&str, &str, Get); 4] = [
-            (
-                "queue_length",
-                "The number of message in broker queue.",
-                |q| Some(q.length),
-            ),
+            ("queue_length", "Messages waiting in a queue.", |q| {
+                Some(q.length)
+            }),
             (
                 "active_consumer_count",
-                "The number of active consumer in broker queue.",
+                "Consumers that RabbitMQ sees on a queue.",
                 |q| q.consumers,
             ),
             (
                 "active_worker_count",
-                "The number of active workers in broker queue.",
+                "Workers that consume a queue.",
                 |q| Some(q.workers),
             ),
             (
                 "active_process_count",
-                "The number of active processes in broker queue.",
+                "Pool processes of the workers that consume a queue.",
                 |q| Some(q.processes),
             ),
         ];

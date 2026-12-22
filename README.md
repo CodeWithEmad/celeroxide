@@ -142,6 +142,7 @@ on Redis 6, 7 and 8 and RabbitMQ 3 and 4.
 
 ## License
 
-MIT. The metric names, help texts and command line come from
+MIT. celery-stalk is written from scratch. It keeps the metric names and options of
 [celery-exporter](https://github.com/danihodovic/celery-exporter) by Dani Hodovic and
-contributors, also MIT. This project is not affiliated with it.
+contributors, so that you can switch without changing anything else. The two projects are not
+affiliated.
