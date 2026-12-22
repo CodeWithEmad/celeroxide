@@ -1,10 +1,14 @@
 """Run the original exporter next to ours on one broker, and compare every sample."""
 
+import json
+import random
 import time
+from collections import Counter
 
 import pytest
+import redis
 
-from conftest import RABBITMQ_IMAGE
+from conftest import RABBITMQ_IMAGE, eventually
 
 FINISHED = 30 + 10 + 3 + 1 + 1  # add, mail, flaky, countdown, reports
 
@@ -16,6 +20,20 @@ def comparable(samples):
         # Creation timestamps, and the one metric that only we have.
         if not key[0].endswith("_created") and "exporter_tracked_tasks" not in key[0]
     }
+
+
+def whatever_the_order(samples):
+    """RabbitMQ keeps the order of events per connection only. The two exporters can see a
+    worker's task-received and the client's task-sent in a different order, which decides the
+    hostname of a task and whether its wait is known. `test_same_metrics_in_any_order`
+    compares those, with the order under control."""
+    result = Counter()
+    for (name, labels), value in samples.items():
+        if "queue_wait_time" not in name:
+            if "_task_" in name:
+                labels = tuple(label for label in labels if label[0] != "hostname")
+            result[name, labels] += value
+    return dict(result)
 
 
 def difference(ours, theirs):
@@ -55,7 +73,9 @@ def test_same_metrics_on_rabbitmq(rabbitmq, stalk, original, worker, client, cel
     if "5.3" in celery and RABBITMQ_IMAGE.startswith("rabbitmq:4"):
         pytest.skip("RabbitMQ 4 refuses the queues that Celery 5.3 declares")
     # One queue that doesn't exist, which RabbitMQ answers with an error.
-    a = compare(rabbitmq, stalk, original, worker, client, celery, "prefork", ["-Q", "nope"])
+    a = compare(
+        rabbitmq, stalk, original, worker, client, celery, "prefork", ["-Q", "nope"], ordered=False
+    )
     assert a["celery_active_consumer_count", (("queue_name", "celery"),)] == 2
     assert a["celery_active_consumer_count", (("queue_name", "nope"),)] == 0
 
@@ -67,7 +87,48 @@ def test_same_metrics_on_sentinel(sentinel, stalk, original, worker, client):
     compare(url, stalk, original, worker, client, "celery[redis]", "prefork", flags, options)
 
 
-def compare(url, stalk, original, worker, client, celery, pool, flags, options=None):
+def test_same_metrics_in_any_order(broker, stalk, original):
+    _, port = broker()
+    url = f"redis://127.0.0.1:{port}/0"
+    ours, theirs = stalk(url), original(url)
+    seed = random.randrange(10**6)
+    print("seed", seed)  # Shown when the test fails.
+    rng = random.Random(seed)
+    now = time.time()
+    attempt = [
+        {"type": "task-sent", "hostname": "gen1@web", "queue": "mail"},
+        {"type": "task-received", "hostname": "w@box1"},
+        {"type": "task-started", "hostname": "w@box1"},
+    ]
+    endings = [
+        {"type": "task-succeeded", "hostname": "w@box2", "runtime": 0.2},
+        {"type": "task-failed", "hostname": "w@box2", "exception": "KeyError('a')"},
+        {"type": "task-rejected", "hostname": "w@box2"},
+        {"type": "task-revoked", "hostname": "w@box2"},
+    ]
+    connection = redis.Redis(port=port)
+    for i in range(300):
+        retried = {"type": "task-retried", "hostname": "w@box1", "exception": "OSError()"}
+        events = [*attempt, retried, *attempt, rng.choice(endings)]
+        events = [{**event, "timestamp": now + n} for n, event in enumerate(events)]
+        rng.shuffle(events)
+        for event in events:
+            event["uuid"] = f"task-{i}"
+            if event["type"] in ("task-sent", "task-received"):
+                event["name"] = f"job{i}"  # A name per task, so that no two errors cancel out.
+            message = {
+                "body": json.dumps(event),
+                "content-type": "application/json",
+                "properties": {"delivery_tag": "x", "delivery_info": {"exchange": "celeryev"}},
+            }
+            channel = f"/0.celeryev/{event['type'].replace('-', '.')}"
+            assert connection.publish(channel, json.dumps(message)) == 2
+    eventually(lambda: ours.value("celery_exporter_tracked_tasks") == 300)
+    eventually(lambda: not difference(comparable(ours.samples()), comparable(theirs.samples())), 30)
+    assert len(ours.samples()) > 3000
+
+
+def compare(url, stalk, original, worker, client, celery, pool, flags, options=None, ordered=True):
     theirs = original(url, *flags)
     ours = stalk(url, *flags)
     worker(url, "w1@box1", "-P", pool, celery=celery, options=options)
@@ -79,7 +140,11 @@ def compare(url, stalk, original, worker, client, celery, pool, flags, options=N
     while True:
         a, b = comparable(ours.samples()), comparable(theirs.samples())
         done = sum(v for (n, _), v in a.items() if n == f"{prefix}task_succeeded_total")
-        diff = difference(a, b)
+        diff = (
+            difference(a, b)
+            if ordered
+            else difference(whatever_the_order(a), whatever_the_order(b))
+        )
         if (done >= FINISHED and not diff) or time.monotonic() > deadline:
             break
         time.sleep(0.5)
