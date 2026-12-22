@@ -68,30 +68,51 @@ jobs:
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker push "$IMAGE:${GITHUB_REF_NAME#v}-${{ matrix.arch }}"
 
-  publish:
+  check:
     if: github.ref_type == 'tag'
-    needs: [wheels, image]
     runs-on: ubuntu-latest
-    # Add this environment to PyPI's trusted publisher. No token needed.
-    environment: release
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag has to match the version in Cargo.toml
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+
+  # Trusted publishing: PyPI trusts this workflow in this environment, so there is no token to
+  # leak. The job only downloads and uploads, because every step in it could publish.
+  pypi:
+    if: github.ref_type == 'tag'
+    needs: [check, wheels, image]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/celery-stalk/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: dist-*
+          merge-multiple: true
+      - run: mkdir dist && mv artifacts/*.whl dist/
+      # Also signs the files, so that anyone can verify where they were built.
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  release:
+    needs: pypi
+    runs-on: ubuntu-latest
     permissions:
       contents: write
       packages: write
-      id-token: write
     env:
       IMAGE: ghcr.io/codewithemad/celery-stalk
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - name: The tag has to match the version in Cargo.toml
-        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
       - uses: actions/download-artifact@v4
         with:
           path: dist
           pattern: dist-*
           merge-multiple: true
-      - run: uv publish --trusted-publishing always dist/*.whl
       - name: Join the images of both architectures under one tag
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
