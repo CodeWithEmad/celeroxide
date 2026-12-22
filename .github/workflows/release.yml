@@ -1,0 +1,96 @@
+# Pushing a tag like v0.1.0 publishes a release. On pull requests that touch the packaging,
+# everything is built but nothing is published.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+  pull_request:
+    paths: [".github/workflows/release.yml", "Dockerfile", "Cargo.toml", "pyproject.toml"]
+
+permissions:
+  contents: read
+
+jobs:
+  wheels:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: ubuntu-latest, target: x86_64-unknown-linux-musl}
+          - {runner: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl}
+          - {runner: macos-latest, target: aarch64-apple-darwin}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: PyO3/maturin-action@v1
+        with:
+          target: ${{ matrix.target }}
+          # The binary is static, so one wheel fits both glibc and musl distributions.
+          args: >-
+            --release --locked --out dist
+            ${{ contains(matrix.target, 'linux') && '--compatibility manylinux2014 musllinux_1_1' || '' }}
+      - name: Check that the wheel runs, and take the plain binary out of it
+        run: |
+          uv tool install dist/*.whl
+          celery-stalk --version
+          mkdir binary && cp "$(uv tool dir --bin)/celery-stalk" binary/ && cp LICENSE README.md binary/
+          tar -czf "dist/celery-stalk-${{ matrix.target }}.tar.gz" -C binary .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.target }}
+          path: dist
+
+  image:
+    strategy:
+      matrix:
+        include:
+          - {runner: ubuntu-latest, arch: amd64}
+          - {runner: ubuntu-24.04-arm, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/codewithemad/celery-stalk
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t "$IMAGE:${GITHUB_REF_NAME#v}-${{ matrix.arch }}" .
+        if: github.ref_type == 'tag'
+      - run: docker build -t celery-stalk . && docker run --rm celery-stalk --version
+      - if: github.ref_type == 'tag'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:${GITHUB_REF_NAME#v}-${{ matrix.arch }}"
+
+  publish:
+    if: github.ref_type == 'tag'
+    needs: [wheels, image]
+    runs-on: ubuntu-latest
+    # Add this environment to PyPI's trusted publisher. No token needed.
+    environment: release
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+    env:
+      IMAGE: ghcr.io/codewithemad/celery-stalk
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: The tag has to match the version in Cargo.toml
+        run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: dist-*
+          merge-multiple: true
+      - run: uv publish --trusted-publishing always dist/*.whl
+      - name: Join the images of both architectures under one tag
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          version="${GITHUB_REF_NAME#v}"
+          docker buildx imagetools create -t "$IMAGE:$version" -t "$IMAGE:latest" \
+            "$IMAGE:$version-amd64" "$IMAGE:$version-arm64"
+      - run: gh release create "$GITHUB_REF_NAME" dist/*.tar.gz --generate-notes

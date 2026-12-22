@@ -7,33 +7,62 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  rust:
+  lint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: rustup toolchain install stable --profile minimal -c clippy -c rustfmt
+      - uses: astral-sh/setup-uv@v6
+      - run: rustup toolchain install stable --profile minimal -c clippy -c rustfmt && rustup default stable
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: uvx ruff check tests bench
+      - run: uvx ruff format --check tests bench
+
+  unit:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest version we support is `rust-version` in Cargo.toml.
+        rust: [stable, "1.89"]
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install ${{ matrix.rust }} --profile minimal && rustup default ${{ matrix.rust }}
       - run: cargo test --locked
+
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2
 
   e2e:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        redis: ["redis:6-alpine", "redis:7-alpine", "redis:8-alpine"]
+        include:
+          - {redis: "redis:6-alpine", rabbitmq: "rabbitmq:3-alpine"}
+          - {redis: "redis:7-alpine", rabbitmq: "rabbitmq:4-alpine"}
+          - {redis: "redis:8-alpine", rabbitmq: "rabbitmq:4-alpine"}
+    env:
+      REDIS_IMAGE: ${{ matrix.redis }}
+      RABBITMQ_IMAGE: ${{ matrix.rabbitmq }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: cargo build --release --locked
+      - run: docker pull -q "$REDIS_IMAGE" && docker pull -q "$RABBITMQ_IMAGE"
       - run: uv run pytest
         working-directory: tests/e2e
-        env:
-          REDIS_IMAGE: ${{ matrix.redis }}
 
   docker:
     runs-on: ubuntu-latest

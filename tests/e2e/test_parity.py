@@ -4,6 +4,8 @@ import time
 
 import pytest
 
+from conftest import RABBITMQ_IMAGE
+
 FINISHED = 30 + 10 + 3 + 1 + 1  # add, mail, flaky, countdown, reports
 
 
@@ -11,10 +13,8 @@ def comparable(samples):
     return {
         key: value
         for key, value in samples.items()
-        # Creation timestamps, a RabbitMQ-only metric, and one that only we have.
-        if not key[0].endswith("_created")
-        and "active_consumer_count" not in key[0]
-        and "exporter_tracked_tasks" not in key[0]
+        # Creation timestamps, and the one metric that only we have.
+        if not key[0].endswith("_created") and "exporter_tracked_tasks" not in key[0]
     }
 
 
@@ -45,16 +45,36 @@ def difference(ours, theirs):
     ],
     ids=["5.7-prefork", "5.7-threads", "5.5-prefork", "5.3-solo", "every-flag"],
 )
-def test_same_metrics_as_the_original(broker, stalk, original, worker, client, celery, pool, flags):
+def test_same_metrics_on_redis(broker, stalk, original, worker, client, celery, pool, flags):
     _, port = broker()
-    url = f"redis://127.0.0.1:{port}/1"
+    compare(f"redis://127.0.0.1:{port}/1", stalk, original, worker, client, celery, pool, flags)
+
+
+@pytest.mark.parametrize("celery", ["celery==5.7.0", "celery==5.3.6,kombu==5.3.7"])
+def test_same_metrics_on_rabbitmq(rabbitmq, stalk, original, worker, client, celery):
+    if "5.3" in celery and RABBITMQ_IMAGE.startswith("rabbitmq:4"):
+        pytest.skip("RabbitMQ 4 refuses the queues that Celery 5.3 declares")
+    # One queue that doesn't exist, which RabbitMQ answers with an error.
+    a = compare(rabbitmq, stalk, original, worker, client, celery, "prefork", ["-Q", "nope"])
+    assert a["celery_active_consumer_count", (("queue_name", "celery"),)] == 2
+    assert a["celery_active_consumer_count", (("queue_name", "nope"),)] == 0
+
+
+def test_same_metrics_on_sentinel(sentinel, stalk, original, worker, client):
+    url = sentinel[0].split(";")[-1]
+    options = {"master_name": "jobs"}
+    flags = ["--broker-transport-option", "master_name=jobs"]
+    compare(url, stalk, original, worker, client, "celery[redis]", "prefork", flags, options)
+
+
+def compare(url, stalk, original, worker, client, celery, pool, flags, options=None):
     theirs = original(url, *flags)
     ours = stalk(url, *flags)
-    worker(url, "w1@box1", "-P", pool, celery=celery)
-    worker(url, "w2@box2", "-P", pool, "-Q", "celery", celery=celery)
-    client(url, celery=celery)
+    worker(url, "w1@box1", "-P", pool, celery=celery, options=options)
+    worker(url, "w2@box2", "-P", pool, "-Q", "celery", celery=celery, options=options)
+    client(url, celery=celery, options=options)
 
-    prefix = "jobs_" if flags else "celery_"
+    prefix = "jobs_" if "jobs_" in flags else "celery_"
     deadline = time.monotonic() + 40
     while True:
         a, b = comparable(ours.samples()), comparable(theirs.samples())
@@ -78,3 +98,4 @@ def test_same_metrics_as_the_original(broker, stalk, original, worker, client, c
     assert total("task_runtime_count") == FINISHED
     assert total("task_queue_wait_time_count") > FINISHED
     assert total("active_worker_count") == 4
+    return a
