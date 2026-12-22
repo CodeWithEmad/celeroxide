@@ -84,7 +84,8 @@ The input is real: Celery 5.7 workers ran 100,000 tasks, and every event they
 published was recorded. The same recording is then replayed to each exporter through a
 fresh Redis, and a run only counts if the exporter reports every event. Numbers are the
 median of 3 runs, one exporter at a time, on an Intel Core Ultra 7 258V laptop that
-was busy with other work too. On a quieter one, both are faster and the ratio was 41x. Scrapes were
+was busy with other work too. On a quieter one, both are faster and the ratio was 41x. With the default
+20,000 tasks it is about 31x. Scrapes were
 timed while the workers were running. The published numbers use
 `TASKS=100000`. The default of 20,000 takes about a minute:
 
