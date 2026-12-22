@@ -74,7 +74,7 @@ impl App {
         // Retry a failed scrape, so one hiccup doesn't leave us unhealthy.
         if *lock(&self.last_scrape_failed) {
             self.scrape()
-                .map_err(|e| format!("Connected to the broker {uri}, but unable to scrape: {e}"))?;
+                .map_err(|e| format!("The broker {uri} answers, but scraping it fails: {e}"))?;
         }
         Ok(format!("Connected to the broker {uri}"))
     }

@@ -18,18 +18,15 @@ use histogram::Histogram;
 
 /// Worker-side counters, in the order they are rendered around `task_failed`.
 const COUNTERS: [(&str, &str); 6] = [
-    ("received", "Sent when the worker receives a task."),
-    ("started", "Sent just before the worker executes the task."),
-    ("succeeded", "Sent if the task executed successfully."),
+    ("received", "Tasks that reached a worker."),
+    ("started", "Tasks that a worker began to run."),
+    ("succeeded", "Tasks that finished without an error."),
     (
         "rejected",
-        "The task was rejected by the worker, possibly to be re-queued or moved to a dead letter queue.",
+        "Tasks that a worker refused, whether they were requeued or dropped.",
     ),
-    ("revoked", "Sent if the task has been revoked."),
-    (
-        "retried",
-        "Sent if the task failed, but will be retried in the future.",
-    ),
+    ("revoked", "Tasks that were cancelled before they finished."),
+    ("retried", "Failed attempts that are going to be repeated."),
 ];
 
 /// Celery's state precedence: a lower number is a later state in a task's life.
