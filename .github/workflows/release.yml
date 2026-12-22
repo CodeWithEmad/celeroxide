@@ -23,6 +23,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+      - name: Install a C compiler for static builds, which ring needs
+        if: contains(matrix.target, 'linux')
+        run: |
+          sudo apt-get update -q && sudo apt-get install -qy musl-tools
+          echo "CC_$(echo "${{ matrix.target }}" | tr - _)=musl-gcc" >> "$GITHUB_ENV"
       - uses: PyO3/maturin-action@v1
         with:
           target: ${{ matrix.target }}
