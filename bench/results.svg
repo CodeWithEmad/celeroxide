@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 108" role="img" aria-label="Time to process 400,000 events: celery-stalk 0.61s, celery-exporter 24.66s">
+<style>
+text { font: 14px system-ui, sans-serif; fill: #57606a }
+.name.ours { font-weight: 700; fill: #1f2328 }
+rect.ours { fill: #2da44e } rect.theirs { fill: #afb8c1 }
+@media (prefers-color-scheme: dark) {
+  text { fill: #9198a1 } .name.ours { fill: #f0f6fc } rect.theirs { fill: #59636e }
+}
+</style>
+<text class="name ours" x="150" y="39" text-anchor="end">celery-stalk</text><rect class="ours" x="162" y="24" width="10.8" height="22" rx="2"/><text x="180.8" y="39">0.61s</text>
+<text class="name theirs" x="150" y="79" text-anchor="end">celery-exporter</text><rect class="theirs" x="162" y="64" width="440.0" height="22" rx="2"/><text x="610.0" y="79">24.66s</text>
+</svg>

@@ -1,0 +1,19 @@
+{
+  "celery-stalk": {
+    "startup_ms": 3.15,
+    "idle_mb": 4.02,
+    "loaded_mb": 29.39,
+    "events_per_second": 658632.36,
+    "cpu_us_per_event": 1.5,
+    "scrape_ms": 2.68
+  },
+  "celery-exporter": {
+    "startup_ms": 174.92,
+    "idle_mb": 51.3,
+    "loaded_mb": 299.38,
+    "events_per_second": 16220.45,
+    "cpu_us_per_event": 61.3,
+    "scrape_ms": 2020.5
+  },
+  "task_events": 400000
+}

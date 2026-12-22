@@ -1,0 +1,8 @@
+[project]
+name = "celery-stalk-e2e"
+version = "0"
+requires-python = ">=3.11"
+dependencies = ["pytest>=9", "pytest-xdist>=3.8", "prometheus-client>=0.23", "redis>=5", "celery>=5.4"]
+
+[tool.pytest.ini_options]
+addopts = "-n 4 --dist worksteal -q"

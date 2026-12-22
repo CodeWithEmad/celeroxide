@@ -1,0 +1,19 @@
+# Packages the binary as a wheel, so that `uvx celery-stalk` works.
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "celery-stalk"
+description = "A fast, drop-in Prometheus exporter for Celery"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.8"
+keywords = ["celery", "prometheus", "exporter", "metrics", "redis"]
+dynamic = ["version"]
+
+[tool.maturin]
+bindings = "bin"
+strip = true
+exclude = ["tests/**", "bench/**"]
