@@ -40,7 +40,7 @@ def difference(ours, theirs):
     return {
         key: (ours.get(key), theirs.get(key))
         for key in ours.keys() | theirs.keys()
-        if ours.get(key) != pytest.approx(theirs.get(key), abs=1e-3)
+        if ours.get(key) != pytest.approx(theirs.get(key), rel=1e-12, abs=1e-9)
     }
 
 
@@ -91,6 +91,9 @@ def test_same_metrics_in_any_order(broker, stalk, original):
     _, port = broker()
     url = f"redis://127.0.0.1:{port}/0"
     ours, theirs = stalk(url), original(url)
+    # The original says it is healthy before it listens.
+    connection = redis.Redis(port=port)
+    eventually(lambda: len(connection.client_list(_type="pubsub")) == 2)
     seed = random.randrange(10**6)
     print("seed", seed)  # Shown when the test fails.
     rng = random.Random(seed)
@@ -106,11 +109,14 @@ def test_same_metrics_in_any_order(broker, stalk, original):
         {"type": "task-rejected", "hostname": "w@box2"},
         {"type": "task-revoked", "hostname": "w@box2"},
     ]
-    connection = redis.Redis(port=port)
     for i in range(300):
         retried = {"type": "task-retried", "hostname": "w@box1", "exception": "OSError()"}
         events = [*attempt, retried, *attempt, rng.choice(endings)]
-        events = [{**event, "timestamp": now + n} for n, event in enumerate(events)]
+        # Around 0.05 s apart, to land on both sides of that bucket's edge.
+        events = [
+            {**event, "timestamp": now + n * 0.025 + rng.uniform(-1e-6, 1e-6)}
+            for n, event in enumerate(events)
+        ]
         rng.shuffle(events)
         for event in events:
             event["uuid"] = f"task-{i}"
@@ -161,6 +167,7 @@ def compare(url, stalk, original, worker, client, celery, pool, flags, options=N
     assert total("task_revoked_total") == 1
     assert total("worker_up") == 2
     assert total("task_runtime_count") == FINISHED
-    assert total("task_queue_wait_time_count") > FINISHED
+    # Not every one: a task can start before the client gets to send its task-sent.
+    assert total("task_queue_wait_time_count") > FINISHED / 2
     assert total("active_worker_count") == 4
     return a
