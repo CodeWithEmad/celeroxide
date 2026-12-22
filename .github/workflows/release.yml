@@ -21,8 +21,8 @@ jobs:
           - {runner: macos-latest, target: aarch64-apple-darwin}
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
       - name: Install a C compiler for static builds, which ring needs
         if: contains(matrix.target, 'linux')
         run: |
@@ -41,7 +41,7 @@ jobs:
           celeroxide --version
           mkdir binary && cp "$(uv tool dir --bin)/celeroxide" binary/ && cp LICENSE README.md binary/
           tar -czf "dist/celeroxide-${{ matrix.target }}.tar.gz" -C binary .
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist-${{ matrix.target }}
           path: dist
@@ -59,7 +59,7 @@ jobs:
     env:
       IMAGE: ghcr.io/codewithemad/celeroxide
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: docker build -t "$IMAGE:${GITHUB_REF_NAME#v}-${{ matrix.arch }}" .
         if: github.ref_type == 'tag'
       - run: docker build -t celeroxide . && docker run --rm celeroxide --version
@@ -72,7 +72,7 @@ jobs:
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: The tag has to match the version in Cargo.toml
         run: grep -qx "version = \"${GITHUB_REF_NAME#v}\"" Cargo.toml
 
@@ -88,7 +88,7 @@ jobs:
     permissions:
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: artifacts
           pattern: dist-*
@@ -107,8 +107,8 @@ jobs:
       IMAGE: ghcr.io/codewithemad/celeroxide
       GH_TOKEN: ${{ github.token }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           path: dist
           pattern: dist-*
