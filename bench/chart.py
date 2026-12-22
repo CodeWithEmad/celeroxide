@@ -20,7 +20,7 @@ for i, (name, value) in enumerate(sorted(seconds.items(), key=lambda kv: kv[1]))
     )
 (HERE / "results.svg").write_text(
     f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 108" role="img" \
-aria-label="Time to process {events:,} events: {', '.join(f'{n} {s:.2f}s' for n, s in seconds.items())}">
+aria-label="Time to process {events:,} events: {", ".join(f"{n} {s:.2f}s" for n, s in seconds.items())}">
 <style>
 text {{ font: 14px system-ui, sans-serif; fill: #57606a }}
 .name.ours {{ font-weight: 700; fill: #1f2328 }}

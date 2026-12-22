@@ -6,3 +6,7 @@ dependencies = ["pytest>=9", "pytest-xdist>=3.8", "prometheus-client>=0.23", "re
 
 [tool.pytest.ini_options]
 addopts = "-n 4 --dist worksteal -q"
+
+[tool.ruff]
+line-length = 100
+lint.select = ["E", "F", "I", "B", "UP"]

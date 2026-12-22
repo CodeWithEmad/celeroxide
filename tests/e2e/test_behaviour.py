@@ -7,7 +7,8 @@ import subprocess
 import time
 
 import redis
-from conftest import eventually
+
+from conftest import docker, eventually, make_certificates
 
 
 def heartbeat(port, host="box", channel="/0.celeryev/worker.heartbeat", **message):
@@ -159,25 +160,7 @@ def test_bad_messages_are_skipped(broker, stalk):
 
 
 def test_tls_password_and_client_certificate(broker, stalk, worker, client, tmp_path):
-    certs = tmp_path / "certs"
-    certs.mkdir()
-
-    def openssl(*args):
-        subprocess.run(["openssl", *args], check=True, capture_output=True, cwd=certs)
-
-    openssl(
-        *("req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=ca"),
-        *("-keyout", "ca.key", "-out", "ca.pem", "-addext", "keyUsage=critical,keyCertSign"),
-    )
-    (certs / "ext").write_text("subjectAltName=IP:127.0.0.1")
-    openssl("req", "-newkey", "rsa:2048", "-nodes", "-subj", "/CN=r", "-keyout", "r.key", "-out", "r.csr")
-    openssl(
-        *("x509", "-req", "-in", "r.csr", "-CA", "ca.pem", "-CAkey", "ca.key", "-days", "2"),
-        *("-CAcreateserial", "-extfile", "ext", "-out", "r.pem"),
-    )
-    for f in certs.iterdir():
-        f.chmod(0o644)
-
+    certs = make_certificates(tmp_path / "certs")
     _, port = broker(
         *("--port", "0", "--tls-port", "6379", "--requirepass", "p@ss"),
         *("--tls-cert-file", "/certs/r.pem", "--tls-key-file", "/certs/r.key"),
@@ -240,3 +223,14 @@ def test_queue_wait_across_time_zones(broker, stalk, worker, client, monkeypatch
     client(url, "app.add.delay(1, 1)")
     eventually(lambda: exporter.value("celery_task_queue_wait_time_count", name="add") == 1)
     assert exporter.value("celery_task_queue_wait_time_sum", name="add") < 5
+
+
+def test_sentinel_failover(sentinel, stalk):
+    url, master, (old, new, _) = sentinel
+    flags = ["--broker-transport-option", "master_name=jobs", "--retry-interval", "1"]
+    exporter = stalk(url, *flags)
+    assert heartbeat(old, "before") == 1
+    eventually(lambda: exporter.value("celery_worker_up", hostname="before") == 1)
+    docker("kill", master)
+    eventually(lambda: heartbeat(new, "after") == 1, 40)
+    eventually(lambda: exporter.value("celery_worker_up", hostname="after") == 1)
