@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 (2026-12-23)
+
+- Update lapin, the RabbitMQ client, to 4.13. It fixes hangs when a connection or login fails,
+  and a panic in its network buffer.
+
 ## 0.1.0 (2026-12-23)
 
 First version.
