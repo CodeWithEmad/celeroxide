@@ -61,7 +61,7 @@ Swap the image and keep the rest. On Kubernetes, the original's Helm chart works
 ```yaml
 image:
   repository: ghcr.io/codewithemad/celeroxide
-  tag: 0.1.0
+  tag: 0.1.1
 env:
   - name: CE_BROKER_URL
     value: redis://redis:6379/0
